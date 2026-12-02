@@ -104,7 +104,7 @@ This reduces load while keeping latency low under burst.
 
 - **File/system hygiene** — `Cleaner.CleanTempFiles`, `CleanPrefetch`, browser caches, Steam, Defender logs, etc.
 - **Registry / MRU** — UserAssist, shell bags, USB history, ShimCache, app compatibility flags, …
-- **Event logs / ETW** — `CLEAN_EVENTLOGS`, `DROP_EVENTS` (native **wevtsvc.dll** in-process patch; see [`HIGHLIGHTS.md` §1](./HIGHLIGHTS.md#1-eventlog-eventdrop--in-process-service-patching-drop_events))
+- **Event logs / ETW** — `CLEAN_EVENTLOGS`, `DROP_EVENTS` (among other log/telemetry commands; see category table in [`HIGHLIGHTS.md`](./HIGHLIGHTS.md))
 - **Network / journal** — DNS flush patterns, USN journal, SRU (`CLEAN_NETWORK_STATS`), mounted devices
 - **Memory** — `MemoryCleaner` per-product string lists (`CLEAN_MEM_*`), generic `CLEAN_MEMORY`, admin `WIPE_MEMORY_RAW` with structured payload (process, pid, address/length or search string)
 - **Scans** — `Scanner.*` → JSON posted to panel

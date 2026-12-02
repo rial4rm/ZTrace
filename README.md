@@ -12,7 +12,7 @@ This is **not** a supported product. It is archived source for studying architec
 |------|------------|
 | [`panel/`](./panel/) | Web UI + APIs (Discord login, licenses, commands, downloads, scans) |
 | [`client/`](./client/) | Elevated Windows agent (auth, poll, execute, scan, report) |
-| [`docs/HIGHLIGHTS.md`](./docs/HIGHLIGHTS.md) | **Technical highlights** — EventLog drop patch, scanners, memory, artifacts |
+| [`docs/HIGHLIGHTS.md`](./docs/HIGHLIGHTS.md) | Plain overview — Windows traces, Roblox/FiveM, scanner |
 | [`docs/RESEARCH.md`](./docs/RESEARCH.md) | Research notes: logic, flows, threat model |
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | End-to-end diagrams and module index |
 
@@ -41,11 +41,11 @@ Together they form a classic **SaaS-style remote agent** pattern (similar in sha
 
 ## What this is for (simplified)
 
-**Educational study** of Windows techniques that try to clear traces the OS normally retains—written around **Roblox** and **FiveM cheat** tooling, plus a **scanner** that looks for the same classes of evidence.
+**Educational study** of Windows techniques that try to clear traces the OS normally keeps—files, registry, journals, logs, network stats, process memory, and more—framed around **Roblox** and **FiveM** tooling, with a **scanner** that hunts the same kinds of evidence.
 
-- **Client** — privileged cleanup (logs, execution history, journals, memory strings, etc.), including advanced event-log behavior (`DROP_EVENTS`).
-- **Scanner** — FiveM/Roblox/unified/proc modes that report findings back to the panel.
-- **Panel** — licenses, remote commands, scan results.
+- **Client** — many `CLEAN_*` categories under one elevated agent.
+- **Scanner** — FiveM / Roblox / unified / proc modes; findings back to the panel.
+- **Panel** — licenses, remote commands, scan history.
 
 Full plain-language overview: **[`docs/HIGHLIGHTS.md`](./docs/HIGHLIGHTS.md)**.
 

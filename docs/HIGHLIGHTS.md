@@ -6,46 +6,50 @@
 
 ## Purpose
 
-ZTrace bundles a **web panel** and a **Windows client** so you can **study** how third-party tools attempt to remove traces that Windows (and games) normally keep for security, forensics, and anti-cheat.
+ZTrace is a **panel + Windows client** used to **study** how tooling tries to strip traces that Windows, games, and reviewers usually rely on—execution history, user activity, files, registry, network usage, process memory, logs, and more.
 
-The code is written in the context of **Roblox** and **FiveM** cheat ecosystems: loaders, licensing sites, memory strings, and “PC check” style hunting. The same ideas apply more broadly to Windows anti-forensics research.
+The implementation is framed around **Roblox** and **FiveM** cheats (loaders, auth sites, injectors, “PC checks”), but the underlying lesson is general: **what artifacts exist on Windows**, **how removal is attempted**, and **what a scanner still might see**.
 
 ---
 
-## What you can study here
+## The three pieces
 
-### 1. Clearing things Windows does not want cleared
+| Piece | Role |
+|--------|------|
+| **Client** | Elevated agent: runs many `CLEAN_*` operations and memory scrubs when the panel queues them |
+| **Scanner** | Same environment, opposite direction: `SCAN_*` modes hunt paths, registry, processes, and memory for indicators |
+| **Panel** | Discord login, licenses, command queue, scan results—not the OS research itself, but how a remote agent is operated |
 
-The client implements many operations that need **Administrator** and touch protected or sensitive data:
+---
 
-- **Event logs** — mass clear (`CLEAN_EVENTLOGS`) and an advanced **EventLog service patch** (`DROP_EVENTS`) modeled on Mimikatz `event::drop`, which tries to stop *new* events from being written inside `wevtsvc.dll`, not only delete `.evtx` files.
-- **Execution history** — Prefetch, Amcache, ShimCache, UserAssist, shell bags, USB history, and similar.
-- **NTFS / system telemetry** — USN journal, SRU network stats, Defender-related logs, WMI/ETL logs, and more.
-- **Process memory** — scrubbing strings from system processes (and optional cross-process wipe commands).
+## What you can study (balanced view)
 
-These are the kinds of changes that break normal “user cleanup” expectations and are relevant to **incident response** and **defender** coursework: *what* gets targeted, *what evidence can remain*, and *what fails without kernel/EDR visibility*.
+### Windows trace categories (client)
 
-### 2. Roblox & FiveM cheat–oriented logic
+Operations are split into remote command types—see `CommandPoller.cs` and `Cleaner.cs`. Examples **by category** (not an exhaustive list):
 
-Commands and scans are named and wired for that world:
+| Category | Examples | Study angle |
+|----------|-----------|-------------|
+| **Files & caches** | Temp, prefetch, crash dumps, browser data, Steam, Defender logs, thumbnails | What survives a normal “disk cleanup” vs what needs admin |
+| **Registry & user activity** | UserAssist, shell bags, Run MRU, USB history, installed-programs traces, app compatibility | How Windows remembers what you ran and where you browsed |
+| **Execution forensics** | Amcache, ShimCache, jump lists, recent docs | Program execution evidence beyond prefetch |
+| **Storage / journal** | USN journal, mounted devices, recent file cache | NTFS- and shell-level history |
+| **Network & usage** | DNS, SRU / network stats, clipboard | What ties a machine to sites and usage patterns |
+| **Logs & telemetry** | Event logs, WMI/ETL, AutoLogger, RAC, timeline | Audit and diagnostic data (includes both clear and rarer patch-style tricks) |
+| **Process memory** | Per-product string scrub (`CLEAN_MEM_*`), generic memory clean, optional raw wipe | Strings left in `svchost`, browsers, game processes, etc. |
+| **Game-specific** | FiveM/Roblox registry and paths, unified memory lists | How cheat ecosystems overlap with generic Windows artifacts |
 
-- **Clean side:** game-related registry, memory string lists (`CLEAN_MEM_*`), Steam, browsers, composite `CLEAN_ALL`.
-- **Game context:** artifact removal aligned with how loaders and injectors leave files, registry, and RAM behind on FiveM / GTA / CitizenFX and RobloxPlayerBeta.
+Many steps require **Administrator**. Failures and partial deletes are part of the learning: not everything is user-deletable, and EDR/kernel telemetry may still exist off-box.
 
-The panel exposes these as typed remote commands; the client runs them when polled.
+### Roblox & FiveM context
 
-### 3. Scanner (the other half of the research)
+- **Clean path:** commands and string lists tuned for that scene (loaders, known domains, injectors).
+- **Scan path:** quick/deep FiveM and Roblox modes plus a **unified** pass that bundles common indicators.
+- **Panel:** queues scans and cleans per license; findings land in the DB for review.
 
-The **scanner** is the mirror image of the cleaner:
+### Scanner as the mirror
 
-- **`SCAN_FIVEM_*`**, **`SCAN_ROBLOX_*`**, **`SCAN_UNIFIED`**, **`SCAN_PROC`** — search paths, registry, events, and memory for indicators (cheat brands, domains, loader names, suspicious log clears like **1102/104**, etc.).
-- Results upload to the panel as **findings** with severity scores—similar in spirit to community “PC checks,” useful for learning **what defenders look for**.
-
-Studying **scanner hits** next to **`CLEAN_*` / `CLEAN_MEM_*`** shows the cat-and-mouse: one list finds what the other tries to erase.
-
-### 4. Control plane (how it is wired)
-
-Discord login, licenses, HWID hash, command queue, and client download—not the core Windows research, but the **architecture** of a licensed remote agent. See [`ARCHITECTURE.md`](./ARCHITECTURE.md) and [`RESEARCH.md`](./RESEARCH.md) if you want that layer in more detail.
+Scanners (`Scanner.cs`) read the same world the cleaners attack: files, registry keys, running processes, memory substrings, and some log/channel heuristics. Compare a **scan report** to the **commands** that would remove each finding—that is the core educational loop.
 
 ---
 
@@ -53,11 +57,11 @@ Discord login, licenses, HWID hash, command queue, and client download—not the
 
 | Topic | Location |
 |--------|-----------|
-| Event log clear + drop patch | `client/Cleaner Project/Cleaner.cs` |
-| Command dispatch | `client/Cleaner Project/CommandPoller.cs` |
-| FiveM / Roblox / unified scan | `client/Cleaner Project/Scanner.cs` |
+| All clean commands | `client/Cleaner Project/CommandPoller.cs`, `Cleaner.cs` |
 | Memory scrub | `client/Cleaner Project/MemoryCleaner.cs` |
-| Scan API + DB | `panel/app/api/client/scan/`, `panel/prisma/schema.prisma` |
+| FiveM / Roblox / unified scan | `client/Cleaner Project/Scanner.cs` |
+| Remote API & findings | `panel/app/api/client/`, `panel/prisma/schema.prisma` |
+| Architecture & licensing flow | `docs/ARCHITECTURE.md`, `docs/RESEARCH.md` |
 
 ---
 
