@@ -1,6 +1,8 @@
-# ZeroTrace — Research Archive (Monorepo)
+# ZTrace — Research Archive (Monorepo)
 
-A consolidated **research and education** repository: a **Next.js control panel** and a **Windows .NET agent** that demonstrate remote licensing, command queues, artifact-oriented system interaction, and scanner/reporting pipelines.
+**Repository:** [github.com/rial4rm/ZTrace](https://github.com/rial4rm/ZTrace)
+
+A consolidated **research and education** archive (**ZTrace**): a **Next.js control panel** and a **Windows .NET agent** that demonstrate remote licensing, command queues, artifact-oriented system interaction, and scanner/reporting pipelines.
 
 This is **not** a supported product. It is archived source for studying architecture, security tradeoffs, and Windows data retention—not for cheating, evading anti-cheat, or use on systems without permission.
 
@@ -10,7 +12,8 @@ This is **not** a supported product. It is archived source for studying architec
 |------|------------|
 | [`panel/`](./panel/) | Web UI + APIs (Discord login, licenses, commands, downloads, scans) |
 | [`client/`](./client/) | Elevated Windows agent (auth, poll, execute, scan, report) |
-| [`docs/RESEARCH.md`](./docs/RESEARCH.md) | **Research notes**: logic, flows, threat model, forensics mirror |
+| [`docs/HIGHLIGHTS.md`](./docs/HIGHLIGHTS.md) | **Technical highlights** — EventLog drop patch, scanners, memory, artifacts |
+| [`docs/RESEARCH.md`](./docs/RESEARCH.md) | Research notes: logic, flows, threat model |
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | End-to-end diagrams and module index |
 
 Legacy zip extracts `Panel-main/` and `Cleaner-Project-main/` are ignored by git; use **`panel/`** and **`client/`** only.
@@ -35,6 +38,19 @@ Legacy zip extracts `Panel-main/` and `Cleaner-Project-main/` are ignored by git
 - **Exit routine** — optional memory scrub, temp cleanup, self-delete batch
 
 Together they form a classic **SaaS-style remote agent** pattern (similar in shape to MDM or RMM, but aimed at trace manipulation research).
+
+## Notable mechanisms (read first)
+
+See **[`docs/HIGHLIGHTS.md`](./docs/HIGHLIGHTS.md)** for depth; summary:
+
+| Topic | Command / area | Why it matters |
+|--------|----------------|----------------|
+| **EventLog “drop” (Mimikatz-style)** | `DROP_EVENTS` → `NativePatchEventLogDrop()` | Patches **`wevtsvc.dll` inside the EventLog service process** so new events are not written; build-specific byte patterns + live verify/brute-force fallback—not just `.evtx` deletion |
+| **Event log clearing** | `CLEAN_EVENTLOGS` | Parallel `ClearLog` on all channels; scanners flag **1102/104** and low channel counts |
+| **Forensics mirror scans** | `SCAN_UNIFIED`, `SCAN_FIVEM_*`, `SCAN_ROBLOX_*` | Same indicator families many `CLEAN_MEM_*` / file commands target—study detection vs removal |
+| **Cross-process memory** | `MemoryCleaner`, `WIPE_MEMORY_RAW` | String scrub and admin-specified process memory writes |
+| **Execution traces** | Prefetch, Amcache, ShimCache, USN, SRU, USB MRU, … | Mapped in `Cleaner.cs` + `CommandPoller` |
+| **Anti-analysis** | `SecurityGuard` | Debugger/sniffer process names → license revoke API |
 
 ## How to use this repo (safely)
 

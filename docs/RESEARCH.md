@@ -1,4 +1,6 @@
-# Research notes — ZeroTrace logic
+# Research notes — ZTrace logic
+
+> **Deep dives on EventLog drop, scanners, and artifact commands:** [`HIGHLIGHTS.md`](./HIGHLIGHTS.md)
 
 This document explains **how and why** the system behaves the way it does, in language suitable for security coursework, blue-team labs, or software architecture study. It describes **mechanisms**, not operational playbooks for bypassing protections.
 
@@ -102,7 +104,7 @@ This reduces load while keeping latency low under burst.
 
 - **File/system hygiene** — `Cleaner.CleanTempFiles`, `CleanPrefetch`, browser caches, Steam, Defender logs, etc.
 - **Registry / MRU** — UserAssist, shell bags, USB history, ShimCache, app compatibility flags, …
-- **Event logs / ETW** — `CLEAN_EVENTLOGS`, `DROP_EVENTS`
+- **Event logs / ETW** — `CLEAN_EVENTLOGS`, `DROP_EVENTS` (native **wevtsvc.dll** in-process patch; see [`HIGHLIGHTS.md` §1](./HIGHLIGHTS.md#1-eventlog-eventdrop--in-process-service-patching-drop_events))
 - **Network / journal** — DNS flush patterns, USN journal, SRU (`CLEAN_NETWORK_STATS`), mounted devices
 - **Memory** — `MemoryCleaner` per-product string lists (`CLEAN_MEM_*`), generic `CLEAN_MEMORY`, admin `WIPE_MEMORY_RAW` with structured payload (process, pid, address/length or search string)
 - **Scans** — `Scanner.*` → JSON posted to panel
