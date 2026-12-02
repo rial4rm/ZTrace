@@ -1,132 +1,66 @@
-# ZTrace — technical highlights (research)
+# ZTrace — what this archive is for
 
-Curated **mechanisms** in this archive that are worth studying in security, IR, or OS internals courses. Descriptions are for **defensive awareness** and architecture literacy—not step-by-step misuse.
-
----
-
-## 1. EventLog `event::drop` — in-process service patching (`DROP_EVENTS`)
-
-**Where:** `client/Cleaner Project/Cleaner.cs` — `RunMimikatzEventDropAsync()`, `NativePatchEventLogDrop()`
-
-**What it does (conceptually):**
-
-Mimikatz’s `event::drop` stops **new** Windows Event Log records from being committed while the patch is active, by patching code inside the **Event Log service** (`EventLog` / `wevtsvc.dll` hosted in `svchost`), not by merely clearing `.evtx` files.
-
-**Implementation flow:**
-
-1. Resolve **EventLog** service PID via SCM (`GetServicePid`).
-2. `OpenProcess` on the service host with VM read/write/execute rights.
-3. Locate **`wevtsvc.dll`** in that process; read the full module image with `ReadProcessMemory`.
-4. **Phase 1 — signature table:** Byte patterns derived from Mimikatz’s `kuhl_m_event.c`, keyed by **OS build** (`GetRealOsBuild`). On match, write **`0xC3` (RET)** at the function prologue so the logging path returns without persisting events.
-5. **Untrusted patterns** (e.g. Win11 24H2 / Server 2022 additions): extra gates — must sit at a **function boundary**, prologue must contain a **CALL** within ~60 bytes, then **live verify** (`VerifyPatchBlocking`) by attempting a test write; on failure, **restore** the original byte before trying the next candidate.
-6. **Phase 2 — brute force:** If no pattern matches, scan function boundaries in the DLL, patch+verify+restore in a loop until one candidate blocks logging (logs timing and candidate dumps for future pattern tables).
-7. After successful patch, run **`CleanEventLogsAsync()`** to clear **residual** events (including `1102` / `104` “log cleared” records that may have been written around the patch window).
-
-**Why defenders care:**
-
-- **Clearing logs** (`CLEAN_EVENTLOGS` via `EventLogSession.ClearLog`) leaves obvious **1102/104** evidence; scouts in `Scanner.cs` flag “audit_log_cleared” / “event_log_cleared” as **high** severity.
-- **Drop** attacks aim to operate **during** activity so fewer records exist to clear afterward—detection shifts to **service integrity** (unexpected `wevtsvc.dll` code changes), **ETW/EDR**, **network/SIEM**, and **patch/verify timing** anomalies—not only “was the log wiped.”
-- Requires **Administrator** + ability to open the EventLog `svchost` process—same class of risk as any cross-process code modification.
-
-**Related command:** Panel enum `DROP_EVENTS` → `CommandPoller` → `RunMimikatzEventDropAsync()`. No external `mimikatz.exe` is required for this path (native C# port).
+**Educational purposes only.** Use on systems you own, in a lab or VM—not to cheat or bypass game rules.
 
 ---
 
-## 2. Bulk event log clearing (`CLEAN_EVENTLOGS`)
+## Purpose
 
-**Where:** `Cleaner.CleanEventLogsAsync()`
+ZTrace bundles a **web panel** and a **Windows client** so you can **study** how third-party tools attempt to remove traces that Windows (and games) normally keep for security, forensics, and anti-cheat.
 
-Enumerates all channels via `EventLogSession.GlobalSession.GetLogNames()`, then parallel `ClearLog(name)` per channel. Reports cleared/skipped counts (some channels fail without extra privilege).
-
-**Research tie-in:** Pair with scanner checks for Security **1102**, System/Application **104**, and suspiciously **low event counts** per channel (`Scanner.cs` unified/deep scan paths).
+The code is written in the context of **Roblox** and **FiveM** cheat ecosystems: loaders, licensing sites, memory strings, and “PC check” style hunting. The same ideas apply more broadly to Windows anti-forensics research.
 
 ---
 
-## 3. Scanner as “PC check” mirror (`SCAN_*`)
+## What you can study here
 
-**Where:** `client/Cleaner Project/Scanner.cs`
+### 1. Clearing things Windows does not want cleared
 
-| Mode | Intent |
-|------|--------|
-| `SCAN_FIVEM_*` | FiveM/GTA/CitizenFX artifacts (paths, registry, events, memory) |
-| `SCAN_ROBLOX_*` | RobloxPlayerBeta ecosystem |
-| `SCAN_UNIFIED` | Broad memory indicator list (licensing domains, loader names, exploit brands) across game + system processes |
-| `SCAN_PROC` | Process heuristics |
+The client implements many operations that need **Administrator** and touch protected or sensitive data:
 
-**Event log intelligence (examples):**
+- **Event logs** — mass clear (`CLEAN_EVENTLOGS`) and an advanced **EventLog service patch** (`DROP_EVENTS`) modeled on Mimikatz `event::drop`, which tries to stop *new* events from being written inside `wevtsvc.dll`, not only delete `.evtx` files.
+- **Execution history** — Prefetch, Amcache, ShimCache, UserAssist, shell bags, USB history, and similar.
+- **NTFS / system telemetry** — USN journal, SRU network stats, Defender-related logs, WMI/ETL logs, and more.
+- **Process memory** — scrubbing strings from system processes (and optional cross-process wipe commands).
 
-- Defender-related event IDs in channels  
-- Execution events  
-- Per-channel counts; heuristic **“possibly_cleared”** when counts are very low  
-- Recent **1102** (audit cleared) / **104** (log cleared) with context  
+These are the kinds of changes that break normal “user cleanup” expectations and are relevant to **incident response** and **defender** coursework: *what* gets targeted, *what evidence can remain*, and *what fails without kernel/EDR visibility*.
 
-Findings serialize to JSON → `ZeroTraceApi.PostScanResultAsync` → panel `Scan` / `Finding` rows for the UI.
+### 2. Roblox & FiveM cheat–oriented logic
 
-**Educational angle:** The same strings in `GetUnifiedMemIndicators()` often have matching **`CLEAN_MEM_*`** removal commands—study **detection ↔ removal** symmetry.
+Commands and scans are named and wired for that world:
 
----
+- **Clean side:** game-related registry, memory string lists (`CLEAN_MEM_*`), Steam, browsers, composite `CLEAN_ALL`.
+- **Game context:** artifact removal aligned with how loaders and injectors leave files, registry, and RAM behind on FiveM / GTA / CitizenFX and RobloxPlayerBeta.
 
-## 4. Cross-process memory scrub (`MemoryCleaner`, `WIPE_MEMORY_RAW`)
+The panel exposes these as typed remote commands; the client runs them when polled.
 
-**Where:** `MemoryCleaner.cs`, `CommandPoller` cases, `panel/lib/wipe-memory-raw.ts`
+### 3. Scanner (the other half of the research)
 
-- Scrub **literal strings** (panel URL, product name, cheat-family markers) from `dnscache`, `svchost`, `explorer`, optional **`lsass`**, browsers.
-- Admin **`WIPE_MEMORY_RAW`**: validated JSON payload — raw address/length or **search string** in a named process/PID.
+The **scanner** is the mirror image of the cleaner:
 
-Demonstrates **SeDebugPrivilege**, `VirtualProtectEx`, `WriteProcessMemory` usage and why EDR hooks **cross-process memory writes**.
+- **`SCAN_FIVEM_*`**, **`SCAN_ROBLOX_*`**, **`SCAN_UNIFIED`**, **`SCAN_PROC`** — search paths, registry, events, and memory for indicators (cheat brands, domains, loader names, suspicious log clears like **1102/104**, etc.).
+- Results upload to the panel as **findings** with severity scores—similar in spirit to community “PC checks,” useful for learning **what defenders look for**.
 
----
+Studying **scanner hits** next to **`CLEAN_*` / `CLEAN_MEM_*`** shows the cat-and-mouse: one list finds what the other tries to erase.
 
-## 5. Execution artifact surface (`Cleaner.cs` catalog)
+### 4. Control plane (how it is wired)
 
-High-signal categories students often map to forensics labs:
-
-| Command family | Windows artifact (examples) |
-|----------------|----------------------------|
-| `CLEAN_PREFETCH`, `CLEAN_AMCACHE`, `CLEAN_SHIMCACHE` | Execution history |
-| `CLEAN_USER_ASSIST`, `CLEAN_SHELL_BAGS`, `CLEAN_RUNMRU` | User activity / folder access |
-| `CLEAN_USB_*` | USB attachment history |
-| `CLEAN_USN_JOURNAL` | NTFS change journal |
-| `CLEAN_NETWORK_STATS` | SRU store via DPS stop + `sru\*` delete (also referenced on client exit) |
-| `CLEAN_EVENTLOGS` / `DROP_EVENTS` | Classic + advanced log tampering |
-| `CLEAN_DEFENDER`, `CLEAN_WMI_LOGS`, `CLEAN_ETL_LOGS` | Security product / telemetry files |
-
-`CLEAN_ALL` in `CommandPoller` orders steps (e.g. network flush before memory) to reduce inconsistent state mid-run.
+Discord login, licenses, HWID hash, command queue, and client download—not the core Windows research, but the **architecture** of a licensed remote agent. See [`ARCHITECTURE.md`](./ARCHITECTURE.md) and [`RESEARCH.md`](./RESEARCH.md) if you want that layer in more detail.
 
 ---
 
-## 6. Client anti-analysis (`SecurityGuard`)
+## Where to look in the code
 
-Forbidden process name/title fragments (debuggers, sniffers, Procmon, etc.). On hit: report to panel **`/api/client/security/violation`**, revoke license server-side, exit.
-
-Shows **client-side enforcement limits**—trivial to bypass if the attacker controls the machine; still useful as a case study in “agent self-defense.”
-
----
-
-## 7. Control plane (panel) highlights
-
-| Feature | File / area | Note |
-|---------|-------------|------|
-| HWID bind | `app/api/client/auth/route.ts` | SHA-256 only at rest |
-| Command claim | `commands/pending/route.ts` | Transactional PENDING→EXECUTING |
-| Raw memory wipe validation | `lib/wipe-memory-raw.ts` | Zod schema; admin payloads only |
-| Rate limits | `lib/rate-limit.ts` | Auth, poll, download |
-| Live presence | `lib/client-presence.ts` | In-memory heartbeats from poll/ping |
-
-Full narrative: [`RESEARCH.md`](./RESEARCH.md).
+| Topic | Location |
+|--------|-----------|
+| Event log clear + drop patch | `client/Cleaner Project/Cleaner.cs` |
+| Command dispatch | `client/Cleaner Project/CommandPoller.cs` |
+| FiveM / Roblox / unified scan | `client/Cleaner Project/Scanner.cs` |
+| Memory scrub | `client/Cleaner Project/MemoryCleaner.cs` |
+| Scan API + DB | `panel/app/api/client/scan/`, `panel/prisma/schema.prisma` |
 
 ---
 
-## 8. Exit routine footguns (`Program.RunExitRoutine`)
+## Disclaimer
 
-On shutdown: final memory scrub, temp clean, hidden batch (delayed delete of client binary, SRU/DPS cycle, best-effort cleanup of dropped tooling paths). **Research:** what still remains on disk/volume shadow/EDR backend after this runs.
-
----
-
-## Suggested reading order
-
-1. This file (highlights)  
-2. [`RESEARCH.md`](./RESEARCH.md) (logic & trust model)  
-3. `Cleaner.cs` → **EVENT LOGS** region (~line 731+)  
-4. `Scanner.cs` → eventlog finding helpers (~1350+)  
-5. `CommandPoller.cs` → `DROP_EVENTS` and `CLEAN_ALL` ordering  
+This repository documents **mechanisms** for learning. It is not an endorsement of cheating, anti-cheat evasion, or tampering on machines you do not control. Authors accept no liability for misuse.

@@ -39,18 +39,15 @@ Legacy zip extracts `Panel-main/` and `Cleaner-Project-main/` are ignored by git
 
 Together they form a classic **SaaS-style remote agent** pattern (similar in shape to MDM or RMM, but aimed at trace manipulation research).
 
-## Notable mechanisms (read first)
+## What this is for (simplified)
 
-See **[`docs/HIGHLIGHTS.md`](./docs/HIGHLIGHTS.md)** for depth; summary:
+**Educational study** of Windows techniques that try to clear traces the OS normally retains—written around **Roblox** and **FiveM cheat** tooling, plus a **scanner** that looks for the same classes of evidence.
 
-| Topic | Command / area | Why it matters |
-|--------|----------------|----------------|
-| **EventLog “drop” (Mimikatz-style)** | `DROP_EVENTS` → `NativePatchEventLogDrop()` | Patches **`wevtsvc.dll` inside the EventLog service process** so new events are not written; build-specific byte patterns + live verify/brute-force fallback—not just `.evtx` deletion |
-| **Event log clearing** | `CLEAN_EVENTLOGS` | Parallel `ClearLog` on all channels; scanners flag **1102/104** and low channel counts |
-| **Forensics mirror scans** | `SCAN_UNIFIED`, `SCAN_FIVEM_*`, `SCAN_ROBLOX_*` | Same indicator families many `CLEAN_MEM_*` / file commands target—study detection vs removal |
-| **Cross-process memory** | `MemoryCleaner`, `WIPE_MEMORY_RAW` | String scrub and admin-specified process memory writes |
-| **Execution traces** | Prefetch, Amcache, ShimCache, USN, SRU, USB MRU, … | Mapped in `Cleaner.cs` + `CommandPoller` |
-| **Anti-analysis** | `SecurityGuard` | Debugger/sniffer process names → license revoke API |
+- **Client** — privileged cleanup (logs, execution history, journals, memory strings, etc.), including advanced event-log behavior (`DROP_EVENTS`).
+- **Scanner** — FiveM/Roblox/unified/proc modes that report findings back to the panel.
+- **Panel** — licenses, remote commands, scan results.
+
+Full plain-language overview: **[`docs/HIGHLIGHTS.md`](./docs/HIGHLIGHTS.md)**.
 
 ## How to use this repo (safely)
 

@@ -1,6 +1,6 @@
 # Research notes — ZTrace logic
 
-> **Deep dives on EventLog drop, scanners, and artifact commands:** [`HIGHLIGHTS.md`](./HIGHLIGHTS.md)
+> **Start here for a simple overview:** [`HIGHLIGHTS.md`](./HIGHLIGHTS.md) — Windows trace clearing (including what the OS resists), Roblox/FiveM context, and the scanner mirror.
 
 This document explains **how and why** the system behaves the way it does, in language suitable for security coursework, blue-team labs, or software architecture study. It describes **mechanisms**, not operational playbooks for bypassing protections.
 
