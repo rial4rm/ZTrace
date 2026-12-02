@@ -1,0 +1,325 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum LicenseStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+enum Plan {
+  PREMIUM
+  LIFETIME_PLUS
+}
+
+enum CommandType {
+  // ── System files/folders ──────────────────────────────────────────────────
+  CLEAN_TEMP
+  CLEAN_PREFETCH
+  CLEAN_CRASHDUMPS
+  CLEAN_RECENT_DOCS
+  CLEAN_AUTO_DESTINATIONS
+  CLEAN_JUMPLIST
+  CLEAN_BROWSER_CACHE
+  CLEAN_BROWSER_DATA
+  CLEAN_BROWSER_HISTORY
+  CLEAN_STEAM
+  CLEAN_DEFENDER
+  CLEAN_NVIDIA_TS
+  CLEAN_AMCACHE
+  CLEAN_RECENT_FILE_CACHE
+  CLEAN_THUMBNAIL_CACHE
+  CLEAN_ICON_CACHE
+  CLEAN_TIMELINE
+  CLEAN_WINDOWS_SEARCH
+  CLEAN_RAC
+  CLEAN_WMI_LOGS
+  CLEAN_ETL_LOGS
+  CLEAN_AUTOLOGGER
+  CLEAN_NIRSOFT
+  CLEAN_OSFORENSICS
+
+  // ── Registry ──────────────────────────────────────────────────────────────
+  CLEAN_REGISTRY
+  CLEAN_USER_ASSIST
+  CLEAN_EXTENDED_REGISTRY
+  CLEAN_SHELL_BAGS
+  CLEAN_MORE_REGISTRY
+  CLEAN_MRU_ALL
+  CLEAN_RUNMRU
+  CLEAN_FORM_HISTORY
+  CLEAN_INSTALLED_PROGRAMS
+  CLEAN_USB_HISTORY
+  CLEAN_USB_KEYS
+  CLEAN_APP_HISTORY
+  CLEAN_SHIMCACHE
+  CLEAN_APP_COMPAT
+  CLEAN_IE_URLS
+  CLEAN_SPP
+  CLEAN_NVIDIA_REGISTRY
+  CLEAN_ROBLOX_REGISTRY
+
+  // ── Event logs ────────────────────────────────────────────────────────────
+  CLEAN_EVENTLOGS
+  // ── Mimikatz (ETW drop) ──────────────────────────────────────────────────
+  DROP_EVENTS
+
+  // ── Network / system ──────────────────────────────────────────────────────
+  CLEAN_NETWORK_STATS
+  CLEAN_MOUNTED_DEVICES
+  CLEAN_USN_JOURNAL
+  CLEAN_DNS
+  CLEAN_GC
+  CLEAN_CLIPBOARD
+  CLEAN_OVERWRITE_MEMORY
+
+  // ── Memory (per cheat) ────────────────────────────────────────────────────
+  CLEAN_MEMORY
+  CLEAN_MEM_9Z
+  CLEAN_MEM_SKRIPT
+  CLEAN_MEM_HX
+  CLEAN_MEM_SUSANO
+  CLEAN_MEM_TZ
+  CLEAN_MEM_MACHO
+  CLEAN_MEM_ROBLOX
+  CLEAN_MEM_EULEN
+  CLEAN_MEM_GOSTH
+  CLEAN_MEM_KEYSER
+  CLEAN_MEM_REDENGINE
+
+  // ── Raw memory wipe (admin sends address + length) ────────────────────────
+  WIPE_MEMORY_RAW
+
+  // ── Nuclear ───────────────────────────────────────────────────────────────
+  CLEAN_ALL
+  CUSTOM_SCRIPT
+  // ── Scanner (agent) ─────────────────────────────────────────────────────────
+  SCAN_FIVEM_QUICK
+  SCAN_FIVEM_DEEP
+  SCAN_ROBLOX_QUICK
+  SCAN_ROBLOX_DEEP
+  SCAN_UNIFIED
+  SCAN_PROC
+}
+
+enum CommandStatus {
+  PENDING
+  EXECUTING
+  COMPLETED
+  FAILED
+}
+
+enum LogType {
+  AUTH_SUCCESS
+  AUTH_FAIL
+  LICENSE_CREATED
+  LICENSE_REDEEMED
+  LICENSE_REVOKED
+  HWID_RESET
+  COMMAND_QUEUED
+  COMMAND_RESULT
+  DOWNLOAD
+  TOKEN_GENERATED
+  TOKEN_REVOKED
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(cuid())
+  discordId String   @unique @map("discord_id")
+  username  String
+  avatar    String?
+  role      Role     @default(USER)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  licenses License[]
+  tokens   Token[]   // tokens where this user is the owner (may be empty for unassigned licenses)
+  logs     Log[]
+  configs  ConfigPayload[]
+
+  @@map("users")
+}
+
+model ConfigPayload {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  payload     Json
+  isShared    Boolean  @default(false) @map("is_shared")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdBy   String   @map("created_by")
+
+  creator User @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([createdBy, isShared])
+  @@index([isShared])
+  @@map("config_payloads")
+}
+
+model License {
+  id         String        @id @default(cuid())
+  key        String        @unique // Format: XXXX-XXXX-XXXX-XXXX
+  status     LicenseStatus @default(ACTIVE)
+  plan       Plan          @default(PREMIUM)
+  hwidLocked Boolean       @default(true) @map("hwid_locked")
+  expiresAt  DateTime?     @map("expires_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  createdBy  String?       @map("created_by") // admin user id
+
+  userId String? @map("user_id")
+  user   User?   @relation(fields: [userId], references: [id])
+
+  hwidBinding HwidBinding?
+  tokens      Token[]
+  commands    Command[]
+  downloads   Download[]
+  scans       Scan[]
+
+  @@index([status])
+  @@index([userId])
+  @@map("licenses")
+}
+
+model HwidBinding {
+  id         String   @id @default(cuid())
+  licenseId  String   @unique @map("license_id")
+  hwidHash   String   @map("hwid_hash") // SHA-256 of disk+mobo+mac — never raw values
+  boundAt    DateTime @default(now()) @map("bound_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  lastSeenIp String?  @map("last_seen_ip")
+
+  license License @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+
+  @@map("hwid_bindings")
+}
+
+model Token {
+  id        String    @id @default(cuid())
+  licenseId String    @map("license_id")
+  userId    String?   @map("user_id") // nullable — license may be unassigned when client first auths
+  tokenHash String    @unique @map("token_hash") // SHA-256 of raw token — raw shown once
+  label     String?   // user-provided name for the token
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  license License @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id])
+
+  @@index([tokenHash])
+  @@index([licenseId])
+  @@map("tokens")
+}
+
+model Command {
+  id          String        @id @default(cuid())
+  licenseId   String        @map("license_id")
+  type        CommandType
+  payload     Json?         // admin-controlled only — never raw user input
+  status      CommandStatus @default(PENDING)
+  output      String?       @db.Text // sanitized before storage
+  queuedAt    DateTime      @default(now()) @map("queued_at")
+  executingAt DateTime?     @map("executing_at")
+  completedAt DateTime?     @map("completed_at")
+  queuedBy    String?       @map("queued_by") // user id who queued it
+
+  license License @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+
+  @@index([licenseId, status])
+  @@map("commands")
+}
+
+model Version {
+  id         String   @id @default(cuid())
+  version    String   // semver e.g. "1.2.0"
+  filePath   String   @map("file_path") // server path — path.basename() enforced on serve
+  fileHash   String   @map("file_hash") // SHA-256 of the .exe for integrity
+  changelog  String?  @db.Text
+  isCurrent  Boolean  @default(false) @map("is_current")
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+  uploadedBy String?  @map("uploaded_by") // admin user id
+
+  downloads Download[]
+
+  @@map("versions")
+}
+
+model Download {
+  id           String   @id @default(cuid())
+  licenseId    String   @map("license_id")
+  versionId    String   @map("version_id")
+  ip           String
+  userAgent    String?  @map("user_agent")
+  downloadedAt DateTime @default(now()) @map("downloaded_at")
+
+  license License @relation(fields: [licenseId], references: [id])
+  version Version @relation(fields: [versionId], references: [id])
+
+  @@map("downloads")
+}
+
+model Log {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  type      LogType
+  message   String
+  meta      Json?    // structured metadata — never raw user input
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([type])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("logs")
+}
+
+// ─── Scanner models ─────────────────────────────────────────────────────────────
+
+model Scan {
+  id          String   @id @default(cuid())
+  licenseId   String   @map("license_id")
+  type        String
+  summary     String?
+  countsJson  Json?    @map("counts_json")
+  startedAt   DateTime @default(now()) @map("started_at")
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  license License @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  findings Finding[]
+
+  @@index([licenseId, type, startedAt])
+  @@map("scans")
+}
+
+model Finding {
+  id         String   @id @default(cuid())
+  scanId     String   @map("scan_id")
+  artifactType String  @map("artifact_type")
+  artifact   String
+  group      String
+  severity   String
+  score      Int
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  scan Scan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId, severity])
+  @@map("findings")
+}

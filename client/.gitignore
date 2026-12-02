@@ -1,0 +1,26 @@
+# Visual Studio / .NET build output
+bin/
+obj/
+Debug/
+Release/
+x64/
+x86/
+AnyCPU/
+
+# NuGet packages (packages.config style)
+packages/
+*.nupkg
+
+# User and IDE-specific files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# Build logs and diagnostics
+*.log
+
+# Generated files
+Cleaner Project/Properties/GeneratedAssemblyBrand.cs

@@ -1,0 +1,24 @@
+# Archives / duplicates (monorepo uses panel/ and client/)
+Panel-main/
+Cleaner-Project-main/
+*.zip
+
+# Panel
+node_modules/
+.next/
+out/
+.env
+.env.*
+
+# Client
+**/bin/
+**/obj/
+**/packages/
+**/.vs/
+client/**/Properties/GeneratedAssemblyBrand.cs
+
+# OS / IDE
+.DS_Store
+*.user
+*.suo
+Thumbs.db
