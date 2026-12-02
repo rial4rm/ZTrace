@@ -2,6 +2,10 @@
 
 **Educational purposes only.** Use on systems you own, in a lab or VM—not to cheat or bypass game rules.
 
+> **Discontinued archive.** Development stopped long ago. Techniques, scan lists, OS-specific patches, and third-party stack versions **may no longer apply**; treat the repo as a **study artifact**, not maintained software.
+
+**Showcase video:** [`../docs/media/ztrace-showcase-1440p.mp4`](../docs/media/ztrace-showcase-1440p.mp4) — demo of panel + cleaner + scanner (historical; approaches may be stale).
+
 ---
 
 ## Purpose

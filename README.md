@@ -6,6 +6,15 @@ A consolidated **research and education** archive (**ZTrace**): a **Next.js cont
 
 This is **not** a supported product. It is archived source for studying architecture, security tradeoffs, and Windows data retention—not for cheating, evading anti-cheat, or use on systems without permission.
 
+> **Discontinued.** This project was **abandoned a long time ago** and is published as-is for education only. Windows builds, game anti-cheat, scanners, and defender tooling have moved on—patterns, byte signatures, indicator lists, dependencies, and panel APIs **may be outdated** and likely need rework if you try to run or extend it. Do not expect fixes or support.
+
+## Showcase
+
+Historical demo (1440p) of the panel, cleaner, and scanner workflow in the FiveM / PC-check context — **for illustration only**, not a guide to current bypass methods:
+
+**[Watch: `docs/media/ztrace-showcase-1440p.mp4`](./docs/media/ztrace-showcase-1440p.mp4)**  
+Direct link (after clone): [raw file on GitHub](https://github.com/rial4rm/ZTrace/raw/main/docs/media/ztrace-showcase-1440p.mp4)
+
 ## Repository map
 
 | Path | What it is |
